@@ -11,6 +11,9 @@
 
 ;; --- 套件
 
+;; 套件背景 native compile 的警告只記錄在 *Warnings*，不跳出視窗
+(setq native-comp-async-report-warnings-errors 'silent)
+
 (require 'package)
 
 (setq package-archives
