@@ -60,6 +60,7 @@ lisp/             所有 Emacs Lisp
   my-lang.el        各語言 mode、LSP (eglot)、格式化
   my-agent-shell.el 上半部 agent-shell 擴充；下半部各 agent 所需實做
   agent-shell-*.el  agent-shell 擴充套件 (複製到 ~/.emacs.d/lisp)
+  tla-ts-mode.el    TLA+ / PlusCal mode (vendored，複製到 ~/.emacs.d/lisp)
 scripts/
   setup.sh          安裝 Emacs、同步設定；轉交 lang / agent / lsp
   lang.sh           語言環境：python3、Node.js (nvm)、rust
@@ -121,6 +122,11 @@ TRAMP 遠端要用 agent 時，在遠端主機上也跑一次 `setup.sh agent` (
 `$LYANEMACS_DIR` (預設 `~/repos/lyanemacs`)，之後 `install` 會直接在該目錄
 clone repo 並保留已安裝的工具。套件清單寫在 `scripts/lsp.sh` 的
 `PY_PACKAGES`、`NPM_PACKAGES`、`COMPOSER_PACKAGES`。
+
+TLA+ / PlusCal (`.tla`)：沒有 LSP，只有編輯模式。`lisp/tla-ts-mode.el` 取自
+[Davidbrcz/tla-ts-mode](https://github.com/Davidbrcz/tla-ts-mode) (b5db4e0，只移除
+`provide` 之後會在載入時執行的除錯程式)；grammar `tlaplus` (tree-sitter-tlaplus v1.2.4)
+會在第一次啟動時跟其他 grammar 一起自動編譯。
 
 init.el 會把 repo 的 `.venv/bin`、`node_modules/.bin`、`vendor/bin` 加進
 `exec-path`；TRAMP 遠端則找 `~/repos/lyanemacs` 下的同樣路徑。

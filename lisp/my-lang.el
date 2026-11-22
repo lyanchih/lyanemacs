@@ -71,7 +71,8 @@
         (typescript "https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "typescript/src")
         (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "tsx/src")
         (json "https://github.com/tree-sitter/tree-sitter-json" "v0.20.2")
-        (css "https://github.com/tree-sitter/tree-sitter-css" "v0.20.0")))
+        (css "https://github.com/tree-sitter/tree-sitter-css" "v0.20.0")
+        (tlaplus "https://github.com/tlaplus-community/tree-sitter-tlaplus" "v1.2.4")))
 
 ;; 第一次啟動時自動編譯缺少的 grammar
 (dolist (lang (mapcar #'car treesit-language-source-alist))
@@ -134,6 +135,12 @@
   :defer t
   :custom
   (inferior-lisp-program "sbcl"))
+
+;; --- TLA+ / PlusCal (lisp/tla-ts-mode.el；grammar 見上方 treesit-language-source-alist)
+
+(use-package tla-ts-mode
+  :ensure nil
+  :mode "\\.tla\\'")
 
 ;; --- YAML
 
