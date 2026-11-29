@@ -44,6 +44,127 @@ HOST may be a hostname or IP address."
     ;; Non-numeric prefix arg = always create a new terminal
     (ghostel '(4))))
 
+(defun my-ghostel-ssh-hosts (file include-directory &optional parents)
+  "Return literal SSH Host aliases in FILE and its Include files.
+Resolve relative includes against INCLUDE-DIRECTORY.  PARENTS tracks
+the files already being read to avoid recursive includes."
+  (when (and (file-regular-p file) (file-readable-p file))
+    (let ((true-name (file-truename file)))
+      (unless (member true-name parents)
+        (with-temp-buffer
+          (insert-file-contents file)
+          (let ((case-fold-search t)
+                (parents (cons true-name parents))
+                hosts)
+            (while (re-search-forward
+                    (rx bol (* blank) (group (or "host" "include"))
+                        (+ (any " \t="))
+                        (group (* (or (not (any "#\"\n"))
+                                      (seq "\"" (* (not (any "\"\n"))) "\"")))))
+                    nil t)
+              (let ((directive (downcase (match-string 1)))
+                    (values (split-string-and-unquote (match-string 2))))
+                (dolist (value values)
+                  (if (equal directive "include")
+                      (dolist (included
+                               (file-expand-wildcards
+                                (expand-file-name value include-directory) t))
+                        (setq hosts
+                              (nconc (my-ghostel-ssh-hosts
+                                      included include-directory parents)
+                                     hosts)))
+                    (when (string-match-p "\\`[%._[:alnum:]-]+\\'" value)
+                      (push value hosts))))))
+            hosts))))))
+
+(defun my-new-remote-ghostel ()
+  "Read SSH connection details and open a new remote Ghostel terminal."
+  (interactive)
+  (let* ((default-directory (expand-file-name "~/"))
+         (aliases (delete-dups
+                   (append (my-ghostel-ssh-hosts "~/.ssh/config" "~/.ssh/")
+                           (my-ghostel-ssh-hosts "/etc/ssh/ssh_config" "/etc/ssh/"))))
+         (user-or-alias
+          (string-trim (completing-read "SSH user or Host alias: " aliases)))
+         (alias (assoc-string user-or-alias aliases t))
+         (host (string-trim
+                (read-string (if alias
+                                 "SSH host or IP (empty for alias): "
+                               "SSH host or IP: "))))
+         (user user-or-alias))
+    (when (string-empty-p host)
+      (unless alias
+        (user-error "Enter a host or IP, or choose an SSH Host alias"))
+      (setq host alias
+            user nil))
+    (when (and (string-prefix-p "[" host) (string-suffix-p "]" host))
+      (setq host (substring host 1 -1)))
+    (unless (string-match-p
+             (concat "\\`\\(?:" tramp-host-regexp "\\|" tramp-ipv6-regexp "\\)\\'")
+             host)
+      (user-error "Invalid SSH host or IP"))
+    (when (and user
+               (not (string-match-p
+                     (concat "\\`\\(?:" tramp-user-regexp "\\)\\'") user)))
+      (user-error "Invalid SSH user"))
+    (let ((port (string-trim (read-string "SSH port (optional): "))))
+      (unless (or (string-empty-p port)
+                  (and (string-match-p "\\`[0-9]+\\'" port)
+                       (<= 1 (string-to-number port) 65535)))
+        (user-error "SSH port must be between 1 and 65535"))
+      (let* ((path (read-string "Remote path (default ~): " nil nil "~"))
+             (directory (cond
+                         ((or (string-prefix-p "/" path)
+                              (string-prefix-p "~" path))
+                          path)
+                         (t (concat "~/" path))))
+             (default-directory
+              (tramp-make-tramp-file-name
+               (make-tramp-file-name
+                :method "ssh" :user user :host host :port port
+                :localname (file-name-as-directory directory)))))
+        (my-new-ghostel)))))
+
+(defun my-new-local-ghostel ()
+  "Read a local directory and open a new Ghostel terminal there."
+  (interactive)
+  (let* ((default-directory (if (file-remote-p default-directory)
+                                (expand-file-name "~/")
+                              default-directory))
+         (directory (read-directory-name "Local path: " nil default-directory t)))
+    (when (file-remote-p directory)
+      (user-error "Choose a local directory"))
+    (let ((default-directory (file-name-as-directory (expand-file-name directory))))
+      (my-new-ghostel))))
+
+(defun my-ghostel-sync-remote-directory ()
+  "Set this remote Ghostel buffer's directory from its shell's PWD.
+Run at an empty shell prompt.  Ghostel applies the OSC 7 reply using
+the buffer's existing TRAMP connection."
+  (interactive)
+  (unless (and (derived-mode-p 'ghostel-mode)
+               (file-remote-p default-directory)
+               (process-live-p ghostel--process))
+    (user-error "Open a live TRAMP Ghostel buffer first"))
+  (unless (and (not (ghostel-command-running-p))
+               (if (eq ghostel--input-mode 'line)
+                   (string-empty-p (ghostel--line-mode-input-text))
+                 (when-let* ((start (ghostel--cursor-row-input-start)))
+                   (and (= start ghostel--cursor-char-pos)
+                        (save-excursion
+                          (goto-char start)
+                          (looking-at-p "[ \t]*$"))))))
+    (user-error "Sync from an empty shell prompt"))
+  ;; A fresh authority prevents an identical OSC 7 report from being
+  ;; deduplicated.  Ghostel uses the existing TRAMP prefix for foreign hosts.
+  (let ((command (concat "printf '\\033]7;kitty-shell-cwd://ghostel-"
+                         (format-time-string "%s%N")
+                         ".invalid%s\\007' \"$PWD\"")))
+    (if (eq ghostel--input-mode 'line)
+        (ghostel-line-mode-send-input command)
+      (ghostel-send-string command)
+      (ghostel-send-key "return"))))
+
 (defun my-switch-ghostel-buffer ()
   "Select an existing Ghostel buffer by number, showing its directory.
 Include local *ghostel* buffers and remote *tghostel:HOST* buffers,
@@ -106,7 +227,15 @@ the completion list, and accept the number alone to switch."
         (user-error "Selected Ghostel buffer no longer exists"))
       (switch-to-buffer (nth 1 entry)))))
 
-(global-set-key (kbd "C-c t") #'my-new-ghostel)
+(defvar-keymap my-ghostel-prefix-map
+  :doc "Global prefix keymap for Ghostel commands.")
+
+(define-keymap :keymap my-ghostel-prefix-map
+  "t" #'my-new-ghostel
+  "r" #'my-new-remote-ghostel
+  "l" #'my-new-local-ghostel
+  "d" #'my-ghostel-sync-remote-directory)
+(keymap-global-set "C-c t" my-ghostel-prefix-map)
 (global-set-key (kbd "C-c e") #'my-switch-ghostel-buffer)
 
 (use-package ghostel
