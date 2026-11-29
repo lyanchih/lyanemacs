@@ -109,6 +109,16 @@
   :custom
   (completion-styles '(orderless basic)))
 
+;; 程式碼補全：eglot (LSP) 等 completion-at-point 來源在游標下方自動彈出
+(use-package corfu
+  :ensure t
+  :custom
+  (corfu-auto t)          ; 打字時自動彈出
+  (corfu-auto-delay 0.2)
+  (corfu-auto-prefix 2)   ; 輸入 2 個字元後才彈出
+  :init
+  (global-corfu-mode))
+
 ;; --- dired
 
 (add-to-list 'load-path
