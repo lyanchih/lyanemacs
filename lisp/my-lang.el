@@ -150,6 +150,10 @@
 
 ;; 壓縮成一行的檔案：只關掉耗效能的功能，保留原 major mode
 (setq so-long-action 'so-long-minor-mode)
+;; so-long 預設會把 buffer 設成唯讀，這樣 C-c f 就無法美化壓縮檔
+(with-eval-after-load 'so-long
+  (setq so-long-variable-overrides
+        (assq-delete-all 'buffer-read-only so-long-variable-overrides)))
 (global-so-long-mode 1)
 
 ;; 整檔美化：C-c f 用 prettier 排版（prettier 由 `scripts/setup.sh lsp web` 安裝）
