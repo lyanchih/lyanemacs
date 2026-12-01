@@ -69,14 +69,21 @@
 The interactive process transport in Emacs 29 can leak TRAMP setup
 output into ACP's stderr buffer and stall the initialize request.
 Let TRAMP create a direct SSH pipe instead, preserving its connection
-options.  Restore the connection property after startup, even on error."
+options.  Restore the connection properties after startup, even on error.
+
+The ssh method's `tramp-direct-async' is (\"-t\" \"-t\"), which forces a
+remote pty.  The pty echoes ACP's stdin back to stdout, so the client
+receives its own \"initialize\" request.  Override it with t, which
+still enables direct async but adds no ssh arguments."
   (if-let* ((remote (file-remote-p default-directory))
             (vec (tramp-dissect-file-name remote))
             ((equal (tramp-file-name-method vec) "ssh"))
             ((not (tramp-file-name-hop vec)))
             ((not (cdr (tramp-compute-multi-hops vec)))))
-      (with-tramp-saved-connection-property vec "direct-async-process"
+      (with-tramp-saved-connection-properties
+          vec '("direct-async-process" "direct-async")
         (tramp-set-connection-property vec "direct-async-process" t)
+        (tramp-set-connection-property vec "direct-async" t)
         (apply original args))
     (apply original args)))
 
