@@ -93,10 +93,27 @@
 
 ;; --- 視窗
 
+(defvar aw-scope)
+(defvar aw-dispatch-when-more-than)
+
 (use-package ace-window
   :ensure t
   ;; bind* 讓 M-o 優先於各 major/minor mode 自己的綁定
-  :bind* ("M-o" . ace-window))
+  :bind* (("M-o" . ace-window)
+          ("C-x M-o" . my-ace-move-buffer))
+  :init
+  (defun my-ace-move-buffer ()
+    "Move the current buffer to a numbered window across visible frames."
+    (interactive)
+    (require 'ace-window)
+    (let ((aw-scope 'global)
+          (aw-dispatch-when-more-than 1))
+      (aw-select " Move buffer"
+                 (lambda (target)
+                   (unless (eq target (selected-window))
+                     (when (or (window-dedicated-p) (window-dedicated-p target))
+                       (user-error "Cannot move a buffer through a dedicated window"))
+                     (aw-move-window target)))))))
 
 ;; --- 補全
 
