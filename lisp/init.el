@@ -171,6 +171,22 @@
       (interactive "sFind-name (filename wildcard): ")
       (find-name-dired default-directory pattern))))
 
+;; --- Markdown / HTML 預覽
+
+(use-package emacs-gpui
+  :ensure nil
+  :load-path "~/repos/emacs-gpui/lisp"
+  :commands (gpui-preview
+             gpui-markdown-preview-mode
+             gpui-html-preview-mode
+             gpui-preview-close)
+  :bind (("C-c g p" . gpui-preview)
+         ("C-c g q" . gpui-preview-close))
+  :custom
+  (gpui-update-delay 0.1)
+  (gpui-follow-scroll t)
+  (gpui-remote-images nil))
+
 ;; --- git
 
 (use-package magit
