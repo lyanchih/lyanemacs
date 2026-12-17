@@ -65,11 +65,15 @@
 
 ;; --- Web: HTML / JS / TS / JSON / CSS
 
-;; Emacs 29 內建的 tree-sitter 查詢只相容舊版 grammar，所以鎖定版本
+;; TS/TSX 使用 Emacs 31 內建模式測試過的 grammar 版本。
 (setq treesit-language-source-alist
       '((javascript "https://github.com/tree-sitter/tree-sitter-javascript" "v0.20.1" "src")
-        (typescript "https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "typescript/src")
-        (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "tsx/src")
+        (typescript "https://github.com/tree-sitter/tree-sitter-typescript"
+                    :source-dir "typescript/src"
+                    :commit "8e13e1db35b941fc57f2bd2dd4628180448c17d5")
+        (tsx "https://github.com/tree-sitter/tree-sitter-typescript"
+             :source-dir "tsx/src"
+             :commit "8e13e1db35b941fc57f2bd2dd4628180448c17d5")
         (json "https://github.com/tree-sitter/tree-sitter-json" "v0.20.2")
         (css "https://github.com/tree-sitter/tree-sitter-css" "v0.20.0")
         (tlaplus "https://github.com/tlaplus-community/tree-sitter-tlaplus" "v1.2.4")))
